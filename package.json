@@ -5,8 +5,10 @@
     "format:check": "biome check .",
     "lint": "biome lint .",
     "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r build",
     "smoke-test": "pnpm --filter @budget/api build && node scripts/smoke-test.mjs",
-    "build": "pnpm -r build"
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck",
+    "prepush": "pnpm build && node scripts/smoke-test.mjs"
   },
   "devDependencies": {
     "typescript": "^5.9.3"
