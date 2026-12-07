@@ -8,8 +8,8 @@
 
 - `apps/api` — Fastify API.
 - `apps/web` — React/Vite frontend.
-- `docs/standards/` — шаблони процесів і перевірок.
-- `docs/adr/` — прийняті архітектурні рішення.
+- `standards/` — шаблони процесів і перевірок.
+- `adr/` — прийняті архітектурні рішення.
 
 ## Backend-межі
 
