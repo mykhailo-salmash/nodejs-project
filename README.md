@@ -35,16 +35,16 @@
 
 Середовище розгортається через devenv. У ньому доступні Node.js 26 та pnpm:
 
-​```sh
+```sh
 devenv shell
 pnpm install
 pnpm build
 pnpm smoke-test
-​```
+```
 
 Ручна перевірка API:
 
-​```sh
+```sh
 node apps/api/dist/index.js
 curl -i http://localhost:3000/health   # очікується 200 OK
-​```
+```
