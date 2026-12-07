@@ -1,0 +1,14 @@
+{
+  "name": "budget-tracker",
+  "private": true,
+  "scripts": {
+    "format:check": "biome check .",
+    "lint": "biome lint .",
+    "typecheck": "pnpm -r typecheck",
+    "smoke-test": "pnpm --filter @budget/api build && node scripts/smoke-test.mjs",
+    "build": "pnpm -r build"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
