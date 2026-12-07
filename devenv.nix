@@ -12,7 +12,7 @@
     pre-commit-checks = {
       enable = true;
       name = "pre-commit checks";
-      entry = "pnpm format:check && pnpm lint && pnpm typecheck";
+      entry = "pnpm check";
       pass_filenames = false;
       stages = [ "pre-commit" ];
     };
@@ -20,7 +20,7 @@
     pre-push-checks = {
       enable = true;
       name = "pre-push checks";
-      entry = "pnpm smoke-test && pnpm build";
+      entry = "pnpm prepush";
       pass_filenames = false;
       stages = [ "pre-push" ];
     };
