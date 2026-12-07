@@ -13,14 +13,7 @@
 
 ## Backend-межі
 
-При реалізації API-плагіни мають розміщуватися в `apps/api/src/modules/<домен>` для:
-
-- `accounts`
-- `categories`
-- `budgets`
-- `transactions`
-- `reports`
-- `idempotency`
+При реалізації API-плагіни мають розміщуватися в `apps/api/src/modules/<домен>` для: `accounts`, `categories`, `budgets`, `transactions`, `reports`, `idempotency`.
 
 Домени мають вертикальні слайси `routes`, `service` та `repository`, де це необхідно для HTTP-взаємодії. `idempotency` є внутрішнім модулем і має лише `service` та `repository`, без `routes`. Route-шар приймає HTTP-запити; service-шар містить публічні доменні операції; repository містить доступ до даних.
 
