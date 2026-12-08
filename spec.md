@@ -15,7 +15,7 @@
     - `reports` — окремий read-only модуль без інваріантів запису; 
     - `idempotency` — стан і перевірка ключів повторів, відокремлені від логіки транзакцій.
   - Фронтенд: `apps/web/src/features/<домен>`, спільні компоненти окремо; спільний HTTP-клієнт, API-модулі за функціями, локальне завантаження даних через React hooks.
-  - devenv задає Node.js 26 і pnpm; Git-хуки через devenv: pre-commit — `pnpm format:check` і `pnpm lint` (Biome), `pnpm typecheck` (`tsc --noEmit`); pre-push — `pnpm smoke-test`, `pnpm build`.
+  - devenv задає Node.js 24 і pnpm; Git-хуки через devenv: pre-commit — `pnpm format:check` і `pnpm lint` (Biome), `pnpm typecheck` (`tsc --noEmit`); pre-push — `pnpm smoke-test`, `pnpm build`.
   - `X-User` — власник даних без таблиці користувачів; баланс зберігається.
   - Один лімітний запис на категорію/місяць UTC переноситься в новий місяць; зміни стосуються лише поточного. Транзакції незмінні, виправлення — компенсувальним записом. Ключ ідемпотентності унікальний для користувача й безстроковий.
 
@@ -70,8 +70,8 @@
 - `ARCHITECTURE.md` описує й обґрунтовує модулі та їхні межі, взаємодію й правила розширення; директорії та ER узгоджені з ним.
 - Є базовий каркас і мінімальний smoke-test. `pnpm smoke-test` перевіряє запуск API та `GET /health` без залежності від БД і зовнішньої мережі; `pnpm build` створює `apps/api/dist/` і `apps/web/dist/index.html`.
 - Git-хуки запускають визначені pnpm-скрипти й блокують commit/push при помилці
-- Рішення зафіксовані в docs/adr/.
-- `docs/standards/` містить формат spec, шаблон MADR, Definition of Done і перелік перевірок.
+- Рішення зафіксовані в adr/.
+- `standards/` містить формат spec, шаблон MADR, Definition of Done і перелік перевірок.
 - Репозиторій чистий і `.gitignore` налаштований: згенеровані файли (`dist/`, `node_modules/` і тд.) не потрапляють під версіонування після `pnpm build` та тестів.
 
 ## 4. Out of Scope
