@@ -1,35 +1,60 @@
 import { randomUUID } from "node:crypto";
 import { getContext } from "../../../shared/context/index.js";
-import { type Category, store } from "../../../shared/db/in-memory.js";
+import { connection } from "../../../shared/db/index.js";
 
-export function listCategories(): Category[] {
-  const { userId } = getContext();
-  return [...store.categories.values()]
-    .filter((category) => category.userId === userId)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-}
+export type Category = {
+  id: string;
+  userId: string;
+  name: string;
+  createdAt: string;
+};
 
-export function findCategoryById(id: string): Category | undefined {
-  const { userId } = getContext();
-  const category = store.categories.get(id);
-  return category?.userId === userId ? category : undefined;
-}
-
-export function findCategoryByName(name: string): Category | undefined {
-  const { userId } = getContext();
-  return [...store.categories.values()].find(
-    (category) => category.userId === userId && category.name === name,
-  );
-}
-
-export function createCategory(name: string): Category {
-  const { userId } = getContext();
-  const category: Category = {
-    id: randomUUID(),
-    userId,
-    name,
-    createdAt: new Date().toISOString(),
+function mapCategory(row: Record<string, unknown>): Category {
+  return {
+    id: String(row.id),
+    userId: String(row.user_id),
+    name: String(row.name),
+    createdAt: new Date(String(row.created_at)).toISOString(),
   };
-  store.categories.set(category.id, category);
-  return category;
+}
+
+export async function listCategories(): Promise<Category[]> {
+  const { userId } = getContext();
+  const result = await connection().query(
+    "SELECT id, user_id, name, created_at FROM categories WHERE user_id = $1 ORDER BY created_at ASC",
+    [userId],
+  );
+  return result.rows.map(mapCategory);
+}
+
+export async function findCategoryById(
+  id: string,
+): Promise<Category | undefined> {
+  const { userId } = getContext();
+  const result = await connection().query(
+    "SELECT id, user_id, name, created_at FROM categories WHERE id = $1 AND user_id = $2",
+    [id, userId],
+  );
+  return result.rows[0] ? mapCategory(result.rows[0]) : undefined;
+}
+
+export async function findCategoryByName(
+  name: string,
+): Promise<Category | undefined> {
+  const { userId } = getContext();
+  const result = await connection().query(
+    "SELECT id, user_id, name, created_at FROM categories WHERE user_id = $1 AND name = $2",
+    [userId, name],
+  );
+  return result.rows[0] ? mapCategory(result.rows[0]) : undefined;
+}
+
+export async function createCategory(name: string): Promise<Category> {
+  const { userId } = getContext();
+  const id = randomUUID();
+  const result = await connection().query(
+    "INSERT INTO categories (id, user_id, name) VALUES ($1, $2, $3) RETURNING id, user_id, name, created_at",
+    [id, userId, name],
+  );
+  return mapCategory(result.rows[0]);
 }

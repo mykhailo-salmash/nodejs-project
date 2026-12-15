@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 export type RequestContext = {
   userId: string;
   businessProcessId: string;
+  client?: unknown;
 };
 
 const storage = new AsyncLocalStorage<RequestContext>();

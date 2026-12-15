@@ -16,9 +16,12 @@ export function currentUtcMonth() {
   return new Date().toISOString().slice(0, 7);
 }
 
-export function putBudgetService(categoryIdValue: unknown, body: unknown) {
+export async function putBudgetService(
+  categoryIdValue: unknown,
+  body: unknown,
+) {
   const categoryId = requireUuid(categoryIdValue, "categoryId");
-  requireCategory(categoryId);
+  await requireCategory(categoryId);
   if (!body || typeof body !== "object" || Array.isArray(body))
     throw new AppError(
       "VALIDATION_ERROR",
@@ -46,7 +49,7 @@ export function putBudgetService(categoryIdValue: unknown, body: unknown) {
   );
   const month = currentUtcMonth();
   requireMonth(month);
-  const budget = upsertBudget(categoryId, month, limitMinor);
+  const budget = await upsertBudget(categoryId, month, limitMinor);
   log("service", "budget upserted", { operation: "putBudget", rowCount: 1 });
   return budget;
 }

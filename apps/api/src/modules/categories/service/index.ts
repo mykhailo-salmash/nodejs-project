@@ -12,7 +12,7 @@ import {
   listCategories,
 } from "../repository/index.js";
 
-export function createCategoryService(body: unknown) {
+export async function createCategoryService(body: unknown) {
   if (!body || typeof body !== "object" || Array.isArray(body))
     throw validation("Request body must be a JSON object");
   const record = body as Record<string, unknown>;
@@ -22,14 +22,14 @@ export function createCategoryService(body: unknown) {
   if (!("name" in record))
     throw validation("Name is required", { field: "name" });
   const name = requireName(record.name);
-  if (findCategoryByName(name))
+  if (await findCategoryByName(name))
     throw new AppError(
       "VALIDATION_ERROR",
       400,
       "Category name already exists",
       { field: "name" },
     );
-  const category = createCategory(name);
+  const category = await createCategory(name);
   log("service", "category created", {
     operation: "createCategory",
     rowCount: 1,
@@ -37,8 +37,8 @@ export function createCategoryService(body: unknown) {
   return category;
 }
 
-export function listCategoriesService() {
-  const categories = listCategories();
+export async function listCategoriesService() {
+  const categories = await listCategories();
   log("service", "categories listed", {
     operation: "listCategories",
     rowCount: categories.length,
@@ -46,8 +46,8 @@ export function listCategoriesService() {
   return categories;
 }
 
-export function requireCategory(categoryId: string) {
-  const category = findCategoryById(categoryId);
+export async function requireCategory(categoryId: string) {
+  const category = await findCategoryById(categoryId);
   if (!category) throw notFound("Category");
   return category;
 }

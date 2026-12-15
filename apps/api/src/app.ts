@@ -1,16 +1,15 @@
 import Fastify from "fastify";
 import { accountRoutes } from "./modules/accounts/routes/index.js";
+import { budgetRoutes } from "./modules/budgets/routes/index.js";
 import { categoryRoutes } from "./modules/categories/routes/index.js";
 import { reportRoutes } from "./modules/reports/routes/index.js";
 import { transactionRoutes } from "./modules/transactions/routes/index.js";
 import { runWithContext } from "./shared/context/index.js";
-import { resetStore } from "./shared/db/in-memory.js";
 import { AppError, validation } from "./shared/errors/index.js";
 import { log } from "./shared/logger/index.js";
 import { isXUser } from "./shared/validation.js";
 
 export function buildApp() {
-  resetStore();
   const app = Fastify({ logger: false });
 
   app.addHook("onRequest", (request, reply, done) => {
@@ -43,6 +42,23 @@ export function buildApp() {
       return;
     }
     runWithContext({ userId, businessProcessId: request.id }, done);
+  });
+
+  app.addHook("onRoute", (routeOptions) => {
+    const handler = routeOptions.handler;
+    routeOptions.handler = async (request, reply) => {
+      const headerUser = request.headers["x-user"];
+      const userId =
+        routeOptions.url === "/health"
+          ? "system"
+          : typeof headerUser === "string"
+            ? headerUser
+            : "";
+      return await runWithContext(
+        { userId, businessProcessId: request.id },
+        () => handler.call(app, request, reply),
+      );
+    };
   });
 
   app.setErrorHandler((error, request, reply) => {
@@ -80,6 +96,7 @@ export function buildApp() {
   app.get("/health", async () => ({ status: "ok" }));
   accountRoutes(app);
   categoryRoutes(app);
+  budgetRoutes(app);
   transactionRoutes(app);
   reportRoutes(app);
 

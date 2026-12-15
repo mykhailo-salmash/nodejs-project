@@ -1,4 +1,5 @@
-import { withTransaction } from "../../../shared/db/in-memory.js";
+import { getContext } from "../../../shared/context/index.js";
+import { pool, withTransaction } from "../../../shared/db/index.js";
 import {
   AppError,
   notFound,
@@ -12,22 +13,23 @@ import {
   requireMonth,
   requireUuid,
 } from "../../../shared/validation.js";
-import {
-  changeAccountBalance,
-  findAccountById,
-} from "../../accounts/repository/index.js";
+import { changeAccountBalance } from "../../accounts/repository/index.js";
 import { effectiveLimit, lazyBudget } from "../../budgets/repository/index.js";
-import { requireCategory } from "../../categories/service/index.js";
 import { findReplay, saveReplay } from "../../idempotency/service/index.js";
 import {
   createTransaction,
   listTransactions,
+  lockAccount,
+  lockCategory,
   spentInMonth,
 } from "../repository/index.js";
 
 export async function createTransactionService(key: unknown, body: unknown) {
-  if (typeof key !== "string" || !requireUuid(key, "Idempotency-Key"))
-    throw validation("Idempotency-Key must be a UUID");
+  if (typeof key !== "string")
+    throw validation("Idempotency-Key must be a UUID", {
+      field: "Idempotency-Key",
+    });
+  requireUuid(key, "Idempotency-Key");
   if (!body || typeof body !== "object" || Array.isArray(body))
     throw validation("Request body must be a JSON object");
   const record = body as Record<string, unknown>;
@@ -75,61 +77,97 @@ export async function createTransactionService(key: unknown, body: unknown) {
     );
 
   const hash = requestHash(body);
-  return withTransaction(() => {
-    const replay = findReplay(key, hash);
-    if (replay !== undefined) return replay;
+  try {
+    return await withTransaction(async () => {
+      const replay = await findReplay(key, hash);
+      if (replay !== undefined) return replay;
 
-    const account = findAccountById(accountId);
-    if (!account) throw notFound("Account");
+      const account = await lockAccount(accountId);
+      if (!account) throw notFound("Account");
 
-    if (type === "expense") {
-      requireCategory(categoryId as string);
-      if (account.balanceMinor < amountMinor)
-        throw new AppError("INSUFFICIENT_FUNDS", 422, "Insufficient funds");
-      const month = occurredAt.slice(0, 7);
-      requireMonth(month);
-      const budget = effectiveLimit(categoryId as string, month);
-      if (budget) {
-        lazyBudget(categoryId as string, month, budget.limitMinor);
-        const spentMinor = spentInMonth(categoryId as string, month);
-        if (spentMinor + amountMinor > budget.limitMinor)
-          throw new AppError(
-            "BUDGET_LIMIT_EXCEEDED",
-            422,
-            "Budget limit exceeded",
-          );
+      if (type === "expense") {
+        const category = await lockCategory(categoryId as string);
+        if (!category) throw notFound("Category");
+        if (account.balanceMinor < amountMinor)
+          throw new AppError("INSUFFICIENT_FUNDS", 422, "Insufficient funds");
+
+        const month = occurredAt.slice(0, 7);
+        requireMonth(month);
+        const budget = await effectiveLimit(categoryId as string, month);
+        if (budget) {
+          await lazyBudget(categoryId as string, month, budget.limitMinor);
+          const spentMinor = await spentInMonth(categoryId as string, month);
+          if (spentMinor + amountMinor > budget.limitMinor)
+            throw new AppError(
+              "BUDGET_LIMIT_EXCEEDED",
+              422,
+              "Budget limit exceeded",
+            );
+        }
+        await changeAccountBalance(accountId, -amountMinor);
+      } else {
+        await changeAccountBalance(accountId, amountMinor);
       }
-      changeAccountBalance(accountId, -amountMinor);
-    } else {
-      changeAccountBalance(accountId, amountMinor);
-    }
 
-    const transaction = createTransaction({
-      accountId,
-      categoryId,
-      type,
-      amountMinor,
-      occurredAt,
+      const transaction = await createTransaction({
+        accountId,
+        categoryId,
+        type,
+        amountMinor,
+        occurredAt,
+      });
+      const response = {
+        id: transaction.id,
+        accountId: transaction.accountId,
+        categoryId: transaction.categoryId,
+        type: transaction.type,
+        amountMinor: transaction.amountMinor,
+        occurredAt: transaction.occurredAt,
+        createdAt: transaction.createdAt,
+      };
+      await saveReplay(key, hash, response, transaction.id);
+      log("service", "transaction created", {
+        operation: "createTransaction",
+        rowCount: 1,
+      });
+      return response;
     });
-    const response = {
-      id: transaction.id,
-      accountId: transaction.accountId,
-      categoryId: transaction.categoryId,
-      type: transaction.type,
-      amountMinor: transaction.amountMinor,
-      occurredAt: transaction.occurredAt,
-      createdAt: transaction.createdAt,
-    };
-    saveReplay(key, hash, response, transaction.id);
-    log("service", "transaction created", {
-      operation: "createTransaction",
-      rowCount: 1,
-    });
-    return response;
-  });
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "23505"
+    ) {
+      const { userId } = getContext();
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        const result = await pool.query(
+          "SELECT request_hash, response_body FROM idempotency_keys WHERE user_id = $1 AND idempotency_key = $2",
+          [userId, key],
+        );
+        if (result.rows[0]) {
+          if (String(result.rows[0].request_hash) !== hash)
+            throw new AppError(
+              "IDEMPOTENCY_KEY_REUSED",
+              409,
+              "Idempotency key was used with a different request body",
+            );
+          return result.rows[0].response_body;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      throw new AppError(
+        "IDEMPOTENCY_IN_PROGRESS",
+        409,
+        "Idempotent request is still in progress",
+      );
+    }
+    throw error;
+  }
 }
 
-export function listTransactionsService(query: Record<string, unknown>) {
+export async function listTransactionsService(query: Record<string, unknown>) {
   const allowed = ["accountId", "categoryId", "from", "to", "month"];
   const extra = Object.keys(query).filter((field) => !allowed.includes(field));
   if (extra.length)
@@ -141,25 +179,25 @@ export function listTransactionsService(query: Record<string, unknown>) {
   if (hasMonth && hasRange)
     throw validation("month cannot be combined with from/to");
 
-  let accountId: string | undefined;
-  if (query.accountId !== undefined)
-    accountId = requireUuid(query.accountId, "accountId");
-  let categoryId: string | undefined;
-  if (query.categoryId !== undefined)
-    categoryId = requireUuid(query.categoryId, "categoryId");
-  let month: string | undefined;
-  if (hasMonth) month = requireMonth(query.month);
-
-  let from: string | undefined;
-  let to: string | undefined;
-  if (query.from !== undefined) from = requireIsoDate(query.from, "from");
-  if (query.to !== undefined) to = requireIsoDate(query.to, "to");
+  const accountId =
+    query.accountId === undefined
+      ? undefined
+      : requireUuid(query.accountId, "accountId");
+  const categoryId =
+    query.categoryId === undefined
+      ? undefined
+      : requireUuid(query.categoryId, "categoryId");
+  const month = hasMonth ? requireMonth(query.month) : undefined;
+  const from =
+    query.from === undefined ? undefined : requireIsoDate(query.from, "from");
+  const to =
+    query.to === undefined ? undefined : requireIsoDate(query.to, "to");
   if (from && to && Date.parse(from) >= Date.parse(to))
     throw validation("from must be earlier than to", {
       fields: ["from", "to"],
     });
 
-  const transactions = listTransactions({
+  const transactions = await listTransactions({
     accountId,
     categoryId,
     from,

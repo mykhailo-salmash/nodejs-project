@@ -22,13 +22,32 @@ export function Transactions({ userId, revision, onChanged }: Props) {
   const [type, setType] = useState<"income" | "expense">("expense");
   const [amountMinor, setAmountMinor] = useState("");
   const [occurredAt, setOccurredAt] = useState("");
+  const [filterAccountId, setFilterAccountId] = useState("");
+  const [filterCategoryId, setFilterCategoryId] = useState("");
+  const [filterMonth, setFilterMonth] = useState("");
+  const [filterFrom, setFilterFrom] = useState("");
+  const [filterTo, setFilterTo] = useState("");
   const [error, setError] = useState("");
+
+  function historyPath() {
+    const params = new URLSearchParams();
+    if (filterAccountId) params.set("accountId", filterAccountId);
+    if (filterCategoryId) params.set("categoryId", filterCategoryId);
+    if (filterMonth) {
+      params.set("month", filterMonth);
+    } else {
+      if (filterFrom) params.set("from", new Date(filterFrom).toISOString());
+      if (filterTo) params.set("to", new Date(filterTo).toISOString());
+    }
+    const query = params.toString();
+    return query ? `/transactions?${query}` : "/transactions";
+  }
 
   async function reload() {
     const [nextAccounts, nextCategories, nextTransactions] = await Promise.all([
       apiRequest<Account[]>("/accounts", userId),
       apiRequest<Category[]>("/categories", userId),
-      apiRequest<Transaction[]>("/transactions", userId),
+      apiRequest<Transaction[]>(historyPath(), userId),
     ]);
     setAccounts(nextAccounts);
     setCategories(nextCategories);
@@ -38,10 +57,23 @@ export function Transactions({ userId, revision, onChanged }: Props) {
   useEffect(() => {
     void revision;
     if (!userId) return;
+    const params = new URLSearchParams();
+    if (filterAccountId) params.set("accountId", filterAccountId);
+    if (filterCategoryId) params.set("categoryId", filterCategoryId);
+    if (filterMonth) {
+      params.set("month", filterMonth);
+    } else {
+      if (filterFrom) params.set("from", new Date(filterFrom).toISOString());
+      if (filterTo) params.set("to", new Date(filterTo).toISOString());
+    }
+    const query = params.toString();
     Promise.all([
       apiRequest<Account[]>("/accounts", userId),
       apiRequest<Category[]>("/categories", userId),
-      apiRequest<Transaction[]>("/transactions", userId),
+      apiRequest<Transaction[]>(
+        query ? `/transactions?${query}` : "/transactions",
+        userId,
+      ),
     ])
       .then(([nextAccounts, nextCategories, nextTransactions]) => {
         setAccounts(nextAccounts);
@@ -49,7 +81,15 @@ export function Transactions({ userId, revision, onChanged }: Props) {
         setTransactions(nextTransactions);
       })
       .catch((item: ApiError) => setError(item.message));
-  }, [userId, revision]);
+  }, [
+    userId,
+    revision,
+    filterAccountId,
+    filterCategoryId,
+    filterMonth,
+    filterFrom,
+    filterTo,
+  ]);
 
   async function createTransaction(
     event: React.SyntheticEvent<HTMLFormElement>,
@@ -88,7 +128,73 @@ export function Transactions({ userId, revision, onChanged }: Props) {
   return (
     <section className="card">
       <h2>Транзакції</h2>
-      <form className="form-stack" onSubmit={createTransaction}>
+      <div className="form-stack form-divider">
+        <label className="field">
+          <span>Рахунок для фільтра</span>
+          <select
+            value={filterAccountId}
+            onChange={(event) => setFilterAccountId(event.target.value)}
+          >
+            <option value="">Усі рахунки</option>
+            {accounts.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Категорія для фільтра</span>
+          <select
+            value={filterCategoryId}
+            onChange={(event) => setFilterCategoryId(event.target.value)}
+          >
+            <option value="">Усі категорії</option>
+            {categories.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Місяць</span>
+          <input
+            type="month"
+            value={filterMonth}
+            onChange={(event) => {
+              setFilterMonth(event.target.value);
+              if (event.target.value) {
+                setFilterFrom("");
+                setFilterTo("");
+              }
+            }}
+          />
+        </label>
+        <label className="field">
+          <span>Дата від</span>
+          <input
+            type="datetime-local"
+            value={filterFrom}
+            onChange={(event) => {
+              setFilterFrom(event.target.value);
+              if (event.target.value) setFilterMonth("");
+            }}
+          />
+        </label>
+        <label className="field">
+          <span>Дата до (виключно)</span>
+          <input
+            type="datetime-local"
+            value={filterTo}
+            onChange={(event) => {
+              setFilterTo(event.target.value);
+              if (event.target.value) setFilterMonth("");
+            }}
+          />
+        </label>
+      </div>
+      <form className="form-stack form-divider" onSubmit={createTransaction}>
         <label className="field">
           <span>Рахунок</span>
           <select

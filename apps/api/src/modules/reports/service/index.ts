@@ -3,7 +3,7 @@ import { log } from "../../../shared/logger/index.js";
 import { requireMonth } from "../../../shared/validation.js";
 import { getBudgetReport } from "../repository/index.js";
 
-export function getBudgetReportService(query: Record<string, unknown>) {
+export async function getBudgetReportService(query: Record<string, unknown>) {
   const extra = Object.keys(query).filter((field) => field !== "month");
   if (extra.length)
     throw validation("Extra query parameters are not allowed", {
@@ -12,7 +12,7 @@ export function getBudgetReportService(query: Record<string, unknown>) {
   if (query.month === undefined)
     throw validation("month is required", { field: "month" });
   const month = requireMonth(query.month);
-  const report = getBudgetReport(month);
+  const report = await getBudgetReport(month);
   log("service", "budget report generated", {
     operation: "getBudgetReport",
     rowCount: report.length,

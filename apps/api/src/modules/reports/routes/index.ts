@@ -8,6 +8,8 @@ export function reportRoutes(app: FastifyInstance) {
       method: request.method,
       path: request.url,
     });
-    return getBudgetReportService(request.query as Record<string, unknown>);
+    return await getBudgetReportService(
+      request.query as Record<string, unknown>,
+    );
   });
 }

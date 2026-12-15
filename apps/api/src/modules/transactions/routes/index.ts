@@ -27,6 +27,8 @@ export function transactionRoutes(app: FastifyInstance) {
       method: request.method,
       path: request.url,
     });
-    return listTransactionsService(request.query as Record<string, unknown>);
+    return await listTransactionsService(
+      request.query as Record<string, unknown>,
+    );
   });
 }

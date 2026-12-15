@@ -37,14 +37,18 @@
 
 ```sh
 devenv shell
-pnpm install
-pnpm build
-pnpm smoke-test
 ```
 
-Ручна перевірка API:
+Запуск повного середовища через Docker Compose:
 
 ```sh
-node apps/api/dist/index.js
-curl -i http://localhost:3000/health   # очікується 200 OK
+docker compose up --build
+```
+
+Порти: API — `3000`, frontend — `5173`, PostgreSQL — `55432`.
+
+Перевірка PostgreSQL integration-тестів із запущеним Compose:
+
+```sh
+pnpm test:postgres
 ```

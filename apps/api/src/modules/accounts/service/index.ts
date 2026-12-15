@@ -11,7 +11,7 @@ import {
   listAccounts,
 } from "../repository/index.js";
 
-export function createAccountService(body: unknown) {
+export async function createAccountService(body: unknown) {
   if (!body || typeof body !== "object" || Array.isArray(body))
     throw validation("Request body must be a JSON object");
   const record = body as Record<string, unknown>;
@@ -21,11 +21,11 @@ export function createAccountService(body: unknown) {
   if (!("name" in record))
     throw validation("Name is required", { field: "name" });
   const name = requireName(record.name);
-  if (findAccountByName(name))
+  if (await findAccountByName(name))
     throw new AppError("VALIDATION_ERROR", 400, "Account name already exists", {
       field: "name",
     });
-  const account = createAccount(name);
+  const account = await createAccount(name);
   log("service", "account created", {
     operation: "createAccount",
     rowCount: 1,
@@ -33,8 +33,8 @@ export function createAccountService(body: unknown) {
   return account;
 }
 
-export function listAccountsService() {
-  const accounts = listAccounts();
+export async function listAccountsService() {
+  const accounts = await listAccounts();
   log("service", "accounts listed", {
     operation: "listAccounts",
     rowCount: accounts.length,
@@ -42,8 +42,8 @@ export function listAccountsService() {
   return accounts;
 }
 
-export function requireAccountForTransaction(accountId: string) {
-  const account = listAccounts().find((item) => item.id === accountId);
+export async function requireAccountForTransaction(accountId: string) {
+  const account = (await listAccounts()).find((item) => item.id === accountId);
   if (!account) throw notFound("Account");
   return account;
 }

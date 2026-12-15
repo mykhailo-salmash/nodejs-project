@@ -8,7 +8,7 @@ export function accountRoutes(app: FastifyInstance) {
       method: request.method,
       path: request.url,
     });
-    const account = createAccountService(request.body);
+    const account = await createAccountService(request.body);
     return reply.code(201).send({
       id: account.id,
       name: account.name,
@@ -22,7 +22,7 @@ export function accountRoutes(app: FastifyInstance) {
       method: request.method,
       path: request.url,
     });
-    return listAccountsService().map((account) => ({
+    return (await listAccountsService()).map((account) => ({
       id: account.id,
       name: account.name,
       balanceMinor: account.balanceMinor,
